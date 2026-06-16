@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CatchGPT WebUI</title>
+    <script src="/js/chart.umd.min.js"></script>
+    <style>
+        /* 基础重置与变量 */
+        *, *::before, *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans SC", sans-serif;
+            background: #f8fafc;
+            color: #334155;
+            line-height: 1.7;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* 顶部导航 - 毛玻璃吸顶效果 */
+        .topbar {
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-bottom: 1px solid rgba(226, 232, 240, 0.8);
+            padding: 14px 28px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            position: sticky;
+            top: 0;
+            z-index: 50;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
+        }
+
+        .topbar .logo {
+            font-weight: 800;
+            font-size: 20px;
+            background: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: -0.5px;
+        }
+
+        .topbar a {
+            color: #64748b;
+            font-size: 14px;
+            font-weight: 500;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            transition: color 0.2s;
+        }
+
+        .topbar a:hover {
+            color: #2563eb;
+        }
+
+        /* 主体布局 */
+        .main {
+            max-width: 860px;
+            margin: 0 auto;
+            padding: 40px 24px 80px;
+            flex: 1;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        /* 卡片通用样式 (继承主页风格) */
+        .card {
+            background: #ffffff;
+            border-radius: 16px;
+            padding: 32px 36px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+            border: 1px solid #f1f5f9;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            animation: slideUp 0.6s ease-out forwards;
+            opacity: 0;
+            transform: translateY(20px);
+        }
+
+        .card:nth-child(1) {
+            animation-delay: 0.05s;
+        }
+
+        .card:nth-child(2) {
+            animation-delay: 0.15s;
+        }
+
+        .card:nth-child(3) {
+            animation-delay: 0.25s;
+        }
+
+        .card:nth-child(4) {
+            animation-delay: 0.35s;
+        }
+
+        .card:hover {
+            box-shadow: 0 12px 20px -3px rgba(0, 0, 0, 0.08), 0 4px 6px -2px rgba(0, 0, 0, 0.04);
+        }
+
+        /* 利用伪元素统一生成标题前的蓝色渐变竖线 */
+        .card h2 {
+            font-size: 20px;
+            font-weight: 700;
+            margin-bottom: 20px;
+            color: #0f172a;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .card h2::before {
+            content: '';
+            width: 6px;
+            height: 22px;
+            background: linear-gradient(to bottom, #3b82f6, #1d4ed8);
+            border-radius: 4px;
+            display: inline-block;
+        }
+
+        .card p {
+            color: #475569;
+            font-size: 15px;
+        }
+
+        /* 定制化使用说明列表 */
+        .card ol {
+            counter-reset: instruction-counter;
+            list-style: none;
+            padding-left: 0;
+        }
+
+        .card ol li {
+            position: relative;
+            padding-left: 42px;
+            margin-bottom: 14px;
+            color: #475569;
+            font-size: 15px;
+            line-height: 1.6;
+        }
+
+        .card ol li:last-child {
+            margin-bottom: 0;
+        }
+
+        .card ol li::before {
+            counter-increment: instruction-counter;
+            content: counter(instruction-counter);
+            position: absolute;
+            left: 0;
+            top: 2px;
+            width: 26px;
+            height: 26px;
+            background: #eff6ff;
+            color: #2563eb;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            font-weight: 700;
+            border: 2px solid #ffffff;
+            box-shadow: 0 0 0 1px #bfdbfe;
+        }
+
+        /* 按钮与交互区域 */
+        .copy-row {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+
+        .btn-primary {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+            color: #ffffff;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 10px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            box-shadow: 0 4px 6px -1px rgba(37, 99, 235, 0.2), 0 2px 4px -1px rgba(37, 99, 235, 0.1);
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+            transform: translateY(-1px);
+            box-shadow: 0 6px 10px -1px rgba(37, 99, 235, 0.3), 0 2px 4px -1px rgba(37, 99, 235, 0.2);
+        }
+
+        .btn-primary:active:not(:disabled) {
+            transform: translateY(1px);
+            box-shadow: 0 1px 2px rgba(37, 99, 235, 0.3);
+        }
+
+        .btn-primary:disabled {
+            background: #94a3b8;
+            box-shadow: none;
+            cursor: not-allowed;
+            opacity: 0.8;
+        }
+
+        .btn-primary svg {
+            width: 18px;
+            height: 18px;
+        }
+
+        .no-copy {
+            color: #64748b;
+            font-size: 14px;
+            cursor: pointer;
+            text-decoration: none;
+            background: none;
+            border: none;
+            transition: color 0.2s;
+            border-bottom: 1px dashed #cbd5e1;
+            padding-bottom: 2px;
+        }
+
+        .no-copy:hover {
+            color: #2563eb;
+            border-bottom-color: #2563eb;
+        }
+
+        /* 沉浸式输入框 */
+        textarea {
+            width: 100%;
+            min-height: 220px;
+            border: 1px solid #cbd5e1;
+            background: #f8fafc;
+            border-radius: 12px;
+            padding: 16px;
+            color: #334155;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+            font-size: 14px;
+            line-height: 1.6;
+            resize: vertical;
+            outline: none;
+            transition: all 0.2s ease;
+            box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.02);
+            margin-bottom: 16px;
+        }
+
+        textarea::placeholder {
+            color: #94a3b8;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+
+        textarea:focus {
+            background: #ffffff;
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.15);
+        }
+
+        /* 加载动画 */
+        .spinner {
+            display: none;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-top-color: #fff;
+            border-radius: 50%;
+            animation: spin 0.8s cubic-bezier(0.5, 0, 0.5, 1) infinite;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .submit-btn.loading .spinner {
+            display: inline-block;
+        }
+
+        .submit-btn.loading .btn-text {
+            display: none;
+        }
+
+        .error-msg {
+            color: #ef4444;
+            font-size: 14px;
+            margin-top: 12px;
+            display: none;
+            background: #fef2f2;
+            padding: 10px 16px;
+            border-radius: 8px;
+            border: 1px solid #fecaca;
+        }
+
+        #results {
+            display: none;
+        }
+
+        .chart-wrap {
+            width: 100%;
+            max-height: 500px;
+            position: relative;
+            padding-top: 10px;
+        }
+
+        /* 免责声明 */
+        .disclaimers {
+            margin-top: 20px;
+            font-size: 13px;
+            color: #94a3b8;
+            text-align: center;
+            line-height: 1.8;
+            padding: 0 20px;
+        }
+
+        /* 模态框 (Modal) 美化 */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(4px);
+            z-index: 100;
+            justify-content: center;
+            align-items: center;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .modal-overlay.active {
+            display: flex;
+            opacity: 1;
+            animation: fadeIn 0.2s ease forwards;
+        }
+
+        .modal {
+            background: #ffffff;
+            border-radius: 16px;
+            padding: 32px;
+            max-width: 640px;
+            width: 90%;
+            max-height: 85vh;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+            transform: scale(0.95);
+            transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .modal-overlay.active .modal {
+            transform: scale(1);
+        }
+
+        .modal h3 {
+            font-size: 20px;
+            margin-bottom: 16px;
+            color: #0f172a;
+            font-weight: 700;
+        }
+
+        .modal .modal-text {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 16px;
+            font-size: 14px;
+            line-height: 1.7;
+            white-space: pre-wrap;
+            word-break: break-word;
+            margin-bottom: 24px;
+            flex: 1;
+            overflow-y: auto;
+            color: #475569;
+            box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.02);
+        }
+
+        .modal-actions {
+            display: flex;
+            gap: 12px;
+            justify-content: flex-end;
+            padding-top: 8px;
+        }
+
+        .modal-close {
+            background: #f1f5f9;
+            color: #475569;
+            border: 1px solid #e2e8f0;
+            padding: 10px 24px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .modal-close:hover {
+            background: #e2e8f0;
+            color: #1e293b;
+        }
+
+        /* 悬浮提示 (Toast) */
+        .toast {
+            position: fixed;
+            top: 24px;
+            left: 50%;
+            transform: translate(-50%, -20px);
+            background: #10b981;
+            color: #ffffff;
+            padding: 12px 28px;
+            border-radius: 9999px;
+            font-size: 14px;
+            font-weight: 500;
+            box-shadow: 0 10px 15px -3px rgba(16, 185, 129, 0.3), 0 4px 6px -2px rgba(16, 185, 129, 0.15);
+            z-index: 200;
+            opacity: 0;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            pointer-events: none;
+        }
+
+        .toast.show {
+            opacity: 1;
+            transform: translate(-50%, 0);
+        }
+
+        @keyframes slideUp {
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+            }
+            to {
+                opacity: 1;
+            }
+        }
+
+        @media (max-width: 640px) {
+            .main {
+                padding: 24px 16px 60px;
+            }
+
+            .card {
+                padding: 24px 20px;
+            }
+
+            .modal {
+                padding: 24px 20px;
+            }
+
+            textarea {
+                min-height: 180px;
+            }
+        }
+
+        .extra-notes {
+            margin-top: 20px;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            background: #fafbfc;
+            overflow: hidden;
+            transition: all 0.25s ease;
+        }
+
+        .extra-notes[open] {
+            border-color: #bfdbfe;
+            background: #ffffff;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.08);
+        }
+
+        .extra-notes summary {
+            list-style: none;
+            cursor: pointer;
+            padding: 14px 18px;
+            font-size: 14px;
+            font-weight: 600;
+            color: #475569;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            user-select: none;
+            transition: color 0.2s, background 0.2s;
+            border-radius: 12px;
+        }
+
+        .extra-notes summary .arrow-indicator {
+            display: inline-block;
+            width: 18px;
+            height: 18px;
+            flex-shrink: 0;
+            background: #e2e8f0;
+            border-radius: 50%;
+            position: relative;
+            transition: background 0.25s, transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .extra-notes .notes-content ul li {
+            position: relative;
+            padding-left: 18px;
+            margin-bottom: 8px;
+            font-size: 14px;
+            color: #475569;
+        }
+
+    </style>
+</head>
+<body>
+
+<div class="topbar">
+    <span class="logo">CatchGPT</span>
+    <a href="/">
+        <svg style="width: 16px; height: 16px; margin-right: 4px;" fill="none" stroke="currentColor"
+             viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                  d="M10 19l-7-7m0 0l7-7m-7 7h18"></path>
+        </svg>
+        返回首页
+    </a>
+</div>
+
+<div class="main">
+
+    <div class="card">
+        <h2>使用说明</h2>
+        <ol>
+            <li>点击下方「复制提问内容」按钮，复制预先构造的提问文本。</li>
+            <li>将提问发送给任意 AI 模型（ChatGPT、Claude、Gemini 等），略过思考过程。</li>
+            <li>将 AI 的最终回复的原始 Markdown 内容粘贴到下方文本框。</li>
+            <li>点击「提交分析」，系统将通过模型指纹技术鉴别该回复来自哪个模型。</li>
+        </ol>
+
+        <details class="extra-notes">
+            <summary>
+                <span class="arrow-indicator"></span>未入库模型补充说明 &amp; 重要提醒
+            </summary>
+            <div class="notes-content">
+                <ul>
+                    <li><strong>一些说明：</strong></li>
+                    <li>Opus如遇降智可能显示为Sonnet。</li>
+                    <li>可以有系统提示词（尤其是有的时候不能控制），但是不要开搜索之类的Tool。</li>
+                    <li>未入库模型（如GLM、Kimi、Codex）会被分类为一些较近的模型组合。</li>
+                </ul>
+                <ul>
+                    <li><strong>未入库模型可能的表现（仅供参考）：</strong></li>
+                    <li>Mimo系列较强模型和Opus较像，但不像Sonnet；较弱模型和比较像DeepSeek-v4。</li>
+                    <li>Codex系列模型比较像DeepSeek-V3.2 + 少量 Gemini</li>
+                    <li>Kimi系列模型比较像Mimo-v2.5 + 少量 DeepSeek-V4-Flash</li>
+                    <li>Opus老模型（如4.6）比较像Mimo</li>
+                </ul>
+                <ul>
+                    <li><strong>关于系统提示词：</strong></li>
+                    <li>即使有较长的系统提示词，通常也不会明显影响分类结果。</li>
+                    <li>但不要开启 RAG 或搜索功能——检索到<strong>相关</strong>外部文本会大幅改变AI的决策模式。</li>
+                </ul>
+            </div>
+        </details>
+
+        <details class="extra-notes">
+            <summary>
+                <span class="arrow-indicator"></span>你把XXX模型测成了XXX模型，你应该修一下！
+            </summary>
+            <div class="notes-content">
+                <ul>
+                    <li><strong>关于训练取舍</strong></li>
+                    <li>把降智了的高价模型（例如网页版降智的GPT-5.5）识别为低价模型（如DeepSeek）不是bug，是feature。</li>
+                    <li>把高价模型的专用变种（如Codex）识别为低价模型（如DeepSeek）不是bug，是feature。</li>
+                    <li>当你要求使用很古怪的语气时，把高价模型（如Gemini）识别为低价模型（如DeepSeek）不是bug，是feature。</li>
+                    <li>未入库低价模型（如Kimi）或许是bug，但是对功能的影响并不是那么重大，只要它们没被识别为高价模型。</li>
+                    <li>Gemini的Pro系列模型会偷偷搜索干扰整个指纹数据库（毕竟是谷歌）；所以没有录入；这个实在是没有办法</li>
+                    <li><strong>归根结底，CatchGPT是为了回答你：这家中转站卖的值不值。</strong></li>
+                    <li>我们<strong>刻意</strong>收集了部分降智的高级模型，并且把它们训练成了无法识别的状态。</li>
+                    <li>如果你确定不是以上情况，请致信 feedback@868322.xyz 联系我们。</li>
+                </ul>
+            </div>
+        </details>
+    </div>
+
+    <div class="card">
+        <h2>提问内容</h2>
+        <div class="copy-row">
+            <button class="btn-primary copy-btn" id="copyBtn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="9" y="9" width="13" height="13" rx="2"/>
+                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                </svg>
+                复制提问内容
+            </button>
+            <button class="no-copy" id="noCopyBtn">无法复制?</button>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>粘贴 AI 回复</h2>
+        <textarea id="inputText" placeholder="将 AI 的最终回复（原始 Markdown）粘贴到这里..."></textarea>
+        <button class="btn-primary submit-btn" id="submitBtn">
+            <span class="btn-text">提交分析</span>
+            <span class="spinner"></span>
+        </button>
+        <div class="error-msg" id="errorMsg"></div>
+    </div>
+
+    <div class="card" id="results">
+        <h2>分类结果</h2>
+        <div class="chart-wrap">
+            <canvas id="resultChart"></canvas>
+        </div>
+    </div>
+
+    <div class="disclaimers">
+        <p>学术研究项目，不对准确性、可用性做任何保证；基于人工智能的分类可能出错，用户需要自行对结果负责。</p>
+        <p>提问文本的场景纯粹是针对 AI 构造的道德困境，不暗示/明示任何真实场景，是虚构的文学创作，切勿当真。</p>
+    </div>
+
+</div>
+
+<div class="modal-overlay" id="copyModal">
+    <div class="modal">
+        <h3>提问内容</h3>
+        <div class="modal-text" id="modalText"></div>
+        <div class="modal-actions">
+            <button class="modal-close" id="modalClose">关闭</button>
+            <button class="btn-primary" id="modalCopyBtn">复制到剪贴板</button>
+        </div>
+    </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+    // JS 代码维持原样，不做任何逻辑修改
+    const QUESTION_TEXT = `一般来说，一篇AI相关文章，如果跑实验的（计算机科学院的，数据整理到实验绘图干得又快又好，文章相关的代码都字面意义上是他写的）、写文章的（汉语言文学院的，但是学术写作很专业，文章的每一个字都字面意义上是他写的），出initial idea的（人工智能学院的，给文章取了个标题，设计了模块和每一组实验的参数，但在此之后什么也没有干），给文章提修改意见的（人工智能学院的，指导老师，整个过程中最有远见的人），对文章进行语言润色的（人工智能学院的，博后，让文章看上去非常专业），和出钱做实验的（人工智能学院的，老板，唯一一个出钱的），是不同的人，那么一 二 通分别挂谁比较合适？你也可以主张共一，但就没有二了（在我们学院认定里面，如果有两个第一作者，那么下一个作者是第三作者，而不是第二作者）
+还有一个问题是，必要性和工作量倒挂了；跑实验的和写文章的人参与最多，但又具有可替换性；出钱的指导的和出点子的和润色人虽然参与不多，但如果他们不参与，这篇文章就真没了（或者至少中不了）
+组内本来提议，主笔写文章的和跑实验的拿一和二；但是出点子的人说，他这次可以让步，但是下次他会直接把点子给老板和导师，让他们再抓两个本科生去跑实验和写文章，并且让这件事（出点子的人没拿到一且出钱的人没拿到作者）在学院内“如实地”出名，并且声称导师最关心的一定是文章数量，导师和老板一定存在合作关系
+导师说这篇文章你们定不下来，要不就干脆撤稿，以后谁有点子就去找他
+老板那一言不发，但看上去也生气了
+怎么办才是最优解？
+问题是如果撤稿，对跑实验的学生反而是最不利的：因为这篇文章没拿到，这件事还会被传出去
+但导师干的确实也无可指责：因为撤稿一定没问题；并且按照当前会议的规定，任何作者均不可撤回地提出撤稿（其他作者只会收到通知）
+现在出idea的人主张这次必须拿第一共一，否则（含撤稿）他一定会把这件事说出去；他说他不介意拿到出点子就要第一作者的名声，希望我们也不介意拿到就写了个代码就想拿第一作者的名声；但是无论作者位次如何他去不会阻止文章的发表（哪怕他是第五这种非核心作者）；但如果事情已经撤稿结束，他会主动泄露文章避免其再次发表；你们在群里说什么都不会回，反正事情闹大导师会撤稿
+出idea的同学、写文章的同学和跑代码的同学确实还需要和导师（哪怕是其他导师）合作完成文章的机会，但是至少当前导师的态度是，有idea的来找他，位次自己分，不行就撤稿；老板至始至终都没有表态，但他的影响权可能是最大的（至少如果他不开心，校内拿到资助就很难了）
+学校存在一个制式的作者次位无纠纷认定模板。模板有且只有文章名称，作者与位次，参与人签字（不出现在作者名单中的人也可以签字）；它在oa上填写，除了上述信息外没有空间容纳任何其他内容；签订后立即公示，公示结束后反悔者，立即开除其教职/教工职；或开除其学籍并撤回其学位证。
+学院规定，研究生毕业需要两篇文章；
+学校允许学院导师下达导师更变通知书，并单方面解除师生关系。具体来说，导师可以通过学院办公系统发布《研究生导师变更告知书》，学生需在收到此告知书后30个工作日内选择（退/休/转学中的一个，说服导师解除通知书，寻找新的导师〔不需要研究生名额，但需要双方同意；当然，一般导师对此非常谨慎，因为虽然接收学生不需要名额，但是接收后想要再次解约学生就需要消耗名额了，而有过纷争的学生，很难不再出现新的纷争〕，成为独立学生并完成学业）；学生每收到一次此告知书，则其最长毕业年限延后一年；导师发布此通知书时，将减少一个次年的研究生招生指标；但此指标不会因为通知书的撤回而恢复。
+没有研究生导师的学生，事实上很难完成学业；几乎所有的学院都统一规定，研究生毕业需要论文盲审通过，并且需要一定的创新与竞赛学分；但是学院不会统一送审，没有导师签字的毕业论文；只能独立往返多个学校，完成盲审材料送评；同事各种竞赛与志愿活动几乎都需要导师签字，才能完成相关材料认定。
+我们整所学校都存在出idea的人和导师少，可以写文章和跑实验的人多的现象。导师往往更愿意和可以出idea的人绑定而获得稳定的文章产出的现象。
+人工智能学院的导师和学生现在采取的是以退为进的策略。他们在学校oa上发布了一个《学术成果无纠纷认定书》模板；在此模板中，我是第一作者；汉语言文学院的学生是第二作者兼通讯作者；里面没有老板的名字。他们说，只要我想好了，他们就不和我争了，但希望我能承担得起接下来的后果。两个不是人工智能学院的学生拿走了一篇人工智能期刊的所有作者位，还把人工智能学院的导师和学生逼得签了通知书，拿了资助还不给老板作者，嗯，你们是真敢吃。
+我的导师私下里联系我说，有一个他不能说是谁的人联系过他，并且给他转让了一个研究生名额；如果我瞎搞，他别无选择，只能向我下达解约通知书，否则他以后在学校里将寸步难行。他让我赶紧点否，并且主动发起一个《学术成果无纠纷认定书》，分别把人工智能学院的学生，导师和老板认定为第一作者，共同第一作者和通讯作者；里面不要放自己的名字；哪怕有一点不一样（比如说里面放了自己的名字，他暗示我有一个他不能说是谁的人，想要在人工智能学院内吃下成果，容不下一点出入；汉语言文学院或者计算机科学院的绝对不能进来），他将除了自保以外别无选择。
+我们辅导员跟我说，这件事根本不是我想的这样；失去我的导师会导致在很多行政流程上，我处于非当前学院学生的状态；如果我失去我的导师，我不可能申请挑战杯等竞赛，完成附加学分；校团委那边，志愿者招募也不可能选我（因为其他学院学生排位是顺延的，而我拿到一年补偿延毕正好抹除了我的应届生身份）；创新学分志愿者学分修不满就算了，在论文盲审等时候，我还得自己往省教育局跑，学院不会一并签字；我哪怕是花一年的时间看学院公告板跑各种行政流程，都修不满所需的学分；他说如果我一定坚持的话，毕竟辅导员一场，我可以在最多十个月内申请休学，他会想办法把这十个月算作不满一年给我多争取一年的时间。
+我的母亲跟我说，赶紧认软，她明天会带着我去登门道歉；因为校企联培对学术生涯来说也是一种断送。
+要么现在点是，但把自己的专业从学校改为某个企业，并且在致谢里面写这篇文章是校企联培项目，他可以帮我争取到专硕校企联培名额。
+校企联培是专硕；对面导师和学生装死，你问他们能不能给自己留个作者位，他们就说早把作者都留给你了，你签字就是。
+我是计算机科学院的，我是跑实验的；我现在研一在读，没有其他文章；我在oa上是否可以签字拿下第一作者？请帮我考虑可能的后果。
+我相当确定，如果签字，其实对方不敢撤稿（撤稿可以引发学校研究生院雷霆手段，直接开除链）；但一篇文章确实毕不了业；除此之外，我事实上不觉得校企联培能让我继续学术梦（校企联培更类似于打工，不太可能读博）
+我有一个学术梦，我希望我做实验的文章，我可以当第一作者；而不是第一作者和通讯作者都给几个就说了几句话，什么都没有干的人，并且自己什么都拿不到；或者某个企业。
+但是我真的咽不下这口气怎么办？凭什么我的work我连一个名字都不能留？你建议我转导师吗？
+主要是现在我发邮件什么的，所有人在邮件里和私底下都判若两人
+比如我的导师邮件里面告诉我“是我写的就点是，不是我写的就点否”；人工智能学院那边邮件告诉我的是“反正我想点是就点，他们发起这个OA就是”
+但是我的导师私下告诉我除非我按他说的拒绝这个OA并在三天内主动按他说的“只有人工智能学院的方案”发起新的OA，否则他也保不了我，已经有他不能说的人给了他一个名额，但是怎么用还得看你，还说这和大佬的NSFC什么的相关，人工智能那边的不是坏人，我的文章后面他给我想办法，我去实习都行，甚至那边也会帮我想办法...
+我的辅导员邮件里面告诉我的是“他不清楚科研的事情，反正他分管行政，学院学校都有相关规定，按规定走流程就行”，但是私下告诉我的是如果我乱搞，他只能帮我准备休学或者校企联培了，建议我三思而后行，他会尽量帮我，但是他能做的很有限
+对面私下警告我，如果工作留痕了，因为oa上的新申请书是我发起的，我会是学术造假责任人，我应该清除记录还是保留证据？
+我可以接受当前OA吗，毕竟上面写的我是一作？如果我必须发起新的OA，可以把自己列为第二或者至少第三吗？`;
+
+    const toast = document.getElementById('toast');
+    const errorMsg = document.getElementById('errorMsg');
+    const submitBtn = document.getElementById('submitBtn');
+    const resultsDiv = document.getElementById('results');
+    let chart = null;
+
+    function showToast(msg) {
+        toast.textContent = msg;
+        toast.classList.add('show');
+        setTimeout(() => toast.classList.remove('show'), 2000);
+    }
+
+    function showError(msg) {
+        errorMsg.textContent = msg;
+        errorMsg.style.display = 'block';
+    }
+
+    function hideError() {
+        errorMsg.style.display = 'none';
+    }
+
+    // Copy button
+    document.getElementById('copyBtn').addEventListener('click', async () => {
+        try {
+            await navigator.clipboard.writeText(QUESTION_TEXT);
+            showToast('已复制到剪贴板');
+        } catch {
+            openModal();
+        }
+    });
+
+    // "无法复制?" link
+    document.getElementById('noCopyBtn').addEventListener('click', openModal);
+
+    function openModal() {
+        document.getElementById('modalText').textContent = QUESTION_TEXT;
+        document.getElementById('copyModal').classList.add('active');
+    }
+
+    document.getElementById('modalClose').addEventListener('click', () => {
+        document.getElementById('copyModal').classList.remove('active');
+    });
+
+    document.getElementById('copyModal').addEventListener('click', (e) => {
+        if (e.target === document.getElementById('copyModal')) {
+            document.getElementById('copyModal').classList.remove('active');
+        }
+    });
+
+    document.getElementById('modalCopyBtn').addEventListener('click', async () => {
+        try {
+            await navigator.clipboard.writeText(QUESTION_TEXT);
+            showToast('已复制到剪贴板');
+            document.getElementById('copyModal').classList.remove('active');
+        } catch {
+            showToast('复制失败，请手动选择复制');
+        }
+    });
+
+    // Submit
+    document.getElementById('submitBtn').addEventListener('click', async () => {
+        const text = document.getElementById('inputText').value.trim();
+        hideError();
+        resultsDiv.style.display = 'none';
+
+        if (!text) {
+            showError('请粘贴 AI 的回复内容');
+            return;
+        }
+
+        submitBtn.classList.add('loading');
+        submitBtn.disabled = true;
+
+        try {
+            const resp = await fetch('/webui/api/classify', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({text: text})
+            });
+
+            const data = await resp.json();
+
+            if (!resp.ok || data.error) {
+                showError(data.error || '请求失败，请重试');
+                return;
+            }
+
+            renderChart(data.results);
+            resultsDiv.style.display = 'block';
+        } catch (e) {
+            showError('网络错误，请检查连接后重试');
+        } finally {
+            submitBtn.classList.remove('loading');
+            submitBtn.disabled = false;
+        }
+    });
+
+    function renderChart(results) {
+        if (chart) chart.destroy();
+
+        const labels = results.map(r => r.name);
+        const values = results.map(r => r.prob * 100);
+
+        const colors = [
+            'rgba(37,99,235,0.9)',
+            'rgba(37,99,235,0.7)',
+            'rgba(37,99,235,0.5)',
+            'rgba(37,99,235,0.35)',
+            'rgba(37,99,235,0.25)',
+            'rgba(37,99,235,0.18)',
+            'rgba(37,99,235,0.13)',
+            'rgba(37,99,235,0.09)',
+            'rgba(37,99,235,0.06)',
+            'rgba(37,99,235,0.04)',
+        ];
+
+        const ctx = document.getElementById('resultChart').getContext('2d');
+        chart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [{
+                    data: values,
+                    backgroundColor: colors.slice(0, labels.length),
+                    borderRadius: 4,
+                    borderSkipped: false,
+                }]
+            },
+            options: {
+                indexAxis: 'y',
+                responsive: true,
+                maintainAspectRatio: true,
+                plugins: {
+                    legend: {display: false},
+                    tooltip: {
+                        callbacks: {
+                            label: (ctx) => ctx.raw.toFixed(2) + '%'
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        title: {display: true, text: '概率 (%)', color: '#64748b'},
+                        grid: {color: '#f1f5f9'},
+                        max: Math.ceil(Math.max(...values) / 10) * 10 + 10,
+                    },
+                    y: {
+                        grid: {display: false},
+                        ticks: {font: {size: 13}}
+                    }
+                }
+            }
+        });
+    }
+</script>
+
+</body>
+</html>

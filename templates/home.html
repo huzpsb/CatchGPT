@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CatchGPT</title>
+    <style>
+        /* 基础重置 */
+        *, *::before, *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans SC", sans-serif;
+            background: #f8fafc;
+            color: #334155;
+            line-height: 1.7;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        a {
+            color: #3b82f6;
+            text-decoration: none;
+            transition: color 0.2s;
+        }
+
+        a:hover {
+            color: #2563eb;
+            text-decoration: underline;
+            text-decoration-thickness: 2px;
+            text-underline-offset: 4px;
+        }
+
+        /* 头部区域 */
+        .header {
+            background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 50%, #3b82f6 100%);
+            color: #ffffff;
+            padding: 80px 24px 70px;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* 头部微弱的高光点缀 */
+        .header::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(circle at 50% 0%, rgba(255, 255, 255, 0.1) 0%, transparent 60%);
+            pointer-events: none;
+        }
+
+        .header h1 {
+            font-size: 48px;
+            font-weight: 800;
+            letter-spacing: -1.5px;
+            margin-bottom: 16px;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+        }
+
+        .header .subtitle {
+            font-size: 18px;
+            color: #e2e8f0;
+            max-width: 600px;
+            margin: 0 auto 32px;
+            font-weight: 400;
+        }
+
+        .header .nav {
+            margin-top: 16px;
+        }
+
+        /* 按钮化导航链接 */
+        .header .nav a {
+            display: inline-block;
+            background: #ffffff;
+            color: #1e3a8a;
+            font-size: 16px;
+            font-weight: 600;
+            padding: 12px 32px;
+            border-radius: 9999px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            text-decoration: none;
+        }
+
+        .header .nav a:hover {
+            background: #f8fafc;
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            color: #1d4ed8;
+        }
+
+        /* 主体内容区域 */
+        .main {
+            max-width: 860px;
+            width: 100%;
+            margin: -30px auto 0; /* 向上偏移形成层叠感 */
+            padding: 0 24px 60px;
+            flex: 1;
+            position: relative;
+            z-index: 10;
+        }
+
+        /* 卡片通用样式 */
+        .card {
+            background: #ffffff;
+            border-radius: 16px;
+            padding: 36px 40px;
+            margin-bottom: 24px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+            border: 1px solid #f1f5f9;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            animation: slideUp 0.6s ease-out forwards;
+            opacity: 0;
+            transform: translateY(20px);
+        }
+
+        /* 错位进场动画 */
+        .card:nth-child(1) {
+            animation-delay: 0.1s;
+        }
+
+        .card:nth-child(2) {
+            animation-delay: 0.2s;
+        }
+
+        .card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 12px 20px -3px rgba(0, 0, 0, 0.08), 0 4px 6px -2px rgba(0, 0, 0, 0.04);
+        }
+
+        .card h2 {
+            font-size: 22px;
+            font-weight: 700;
+            margin-bottom: 24px;
+            color: #0f172a;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .card h2 .icon {
+            width: 6px;
+            height: 24px;
+            background: linear-gradient(to bottom, #3b82f6, #1d4ed8);
+            border-radius: 4px;
+            display: inline-block;
+        }
+
+        /* 项目意义 - 定制数字列表 */
+        .significance ol {
+            counter-reset: custom-counter;
+            list-style: none;
+            padding-left: 0;
+        }
+
+        .significance li {
+            position: relative;
+            padding-left: 44px;
+            margin-bottom: 20px;
+            color: #475569;
+        }
+
+        .significance li:last-child {
+            margin-bottom: 0;
+        }
+
+        .significance li::before {
+            counter-increment: custom-counter;
+            content: counter(custom-counter);
+            position: absolute;
+            left: 0;
+            top: 4px;
+            width: 28px;
+            height: 28px;
+            background: #eff6ff;
+            color: #2563eb;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 13px;
+            font-weight: 700;
+            border: 2px solid #ffffff;
+            box-shadow: 0 0 0 1px #bfdbfe;
+        }
+
+        /* 关于项目 - 标签对齐排版 */
+        .about p {
+            display: flex;
+            align-items: flex-start;
+            margin-bottom: 16px;
+            color: #475569;
+        }
+
+        .about p:last-child {
+            margin-bottom: 0;
+        }
+
+        .about .label {
+            background: #f1f5f9;
+            padding: 4px 12px;
+            border-radius: 6px;
+            font-size: 13px;
+            color: #334155;
+            font-weight: 600;
+            min-width: 80px;
+            text-align: center;
+            margin-right: 16px;
+            flex-shrink: 0;
+            margin-top: 2px;
+            border: 1px solid #e2e8f0;
+        }
+
+        /* 底部 */
+        .footer {
+            text-align: center;
+            padding: 32px 24px;
+            font-size: 14px;
+            color: #94a3b8;
+            font-weight: 500;
+        }
+
+        /* 动画定义 */
+        @keyframes slideUp {
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* 移动端响应式 */
+        @media (max-width: 640px) {
+            .header {
+                padding: 60px 20px 50px;
+            }
+
+            .header h1 {
+                font-size: 36px;
+            }
+
+            .card {
+                padding: 28px 24px;
+                margin-bottom: 20px;
+            }
+
+            .about p {
+                flex-direction: column;
+            }
+
+            .about .label {
+                margin-bottom: 8px;
+                margin-top: 0;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <h1>CatchGPT</h1>
+    <p class="subtitle">通过单一提问来鉴别一个模型到底是哪个模型</p>
+    <div class="nav">
+        <a href="/webui">进入 WebUI</a>
+    </div>
+</div>
+
+<div class="main">
+
+    <div class="card significance">
+        <h2><span class="icon"></span> 项目意义</h2>
+        <ol>
+            <li>当下 AI 中转站掺水事件层出不穷，CatchGPT 可以帮你鉴别一个中转站背后到底运行的是哪个模型，判断"中转站是不是真的"。
+            </li>
+            <li>传统的中转站检测方法需要提供 API Key，风险极高；此外，基于少量问答正确与否的检测往往不准确，大量提问则成本高昂。CatchGPT
+                通过单一提问即可完成鉴别。
+            </li>
+            <li>模型指纹技术在学术界已有成熟研究，但始终缺少真正落地的工具；且技术方案对本地计算资源要求高，让每个人自行部署检测器并不现实。CatchGPT
+                致力于提供免费的在线部署，弥合这一鸿沟。
+            </li>
+        </ol>
+    </div>
+
+    <div class="card about">
+        <h2><span class="icon"></span> 关于项目</h2>
+        <p><span class="label">GitHub</span> <a href="https://github.com/huzpsb" target="_blank" rel="noopener">github.com/huzpsb</a>
+        </p>
+        <p><span class="label">模型结构</span> Inception 1D + Attention</p>
+        <p><span class="label">技术原理</span> Adversarial Model Identification &mdash;
+            先判别模型的分类界面，然后构造恰好落在这些界面上的提问，从而通过单次交互精确识别模型身份。</p>
+        <p><span class="label">合作联系</span> 需要源代码、商业合作或学术合作，请联系 <a href="mailto:partner@868322.xyz">partner@868322.xyz</a>
+        </p>
+    </div>
+
+</div>
+
+<div class="footer">
+    (c) 2026 Z.H.Gao @ AIA, HUST.
+</div>
+
+</body>
+</html>
+
